@@ -555,6 +555,14 @@ h6,
 .site-footer-contact>p,
 .site-footer-contact>a,
 .site-footer-contact>span { font-size:14px; line-height:1.7; }
+.site-footer-ads { margin-bottom:clamp(48px,7vw,90px); }
+.site-footer-ads h2 { margin:0 0 14px; font-size:.875rem; font-weight:800; }
+.site-footer-ads ul { display:flex; flex-wrap:wrap; gap:12px; margin:0; padding:0; list-style:none; }
+.site-footer-ads a { display:flex; align-items:center; gap:12px; padding:8px 14px 8px 8px; border:1px solid rgba(255,255,255,.22); border-radius:10px; color:#fff; }
+.site-footer-ads a:is(:hover,:focus-visible) { border-color:#ff9e18; }
+.site-footer-ads a:focus-visible { outline:2px solid #ff9e18; outline-offset:4px; }
+.site-footer-ad-logo { display:grid; place-items:center; flex:none; width:76px; height:42px; padding:4px; border-radius:5px; background:#fff; }
+.site-footer-ad-logo img { display:block; width:100%; height:100%; min-height:0; object-fit:contain; }
 .site-footer-word { display:flex; align-items:flex-end; justify-content:space-between; gap:24px; overflow:hidden; border-bottom:1px solid rgba(255,255,255,.18); padding:0 0 clamp(22px,3vw,42px); }
 .site-footer-word>span { color:#fff; font:700 clamp(5.8rem,17.5vw,17rem)/.72 'Syne','Manrope',sans-serif; letter-spacing:-.085em; }
 .site-footer-word>small { padding-bottom:clamp(4px,1.5vw,18px); color:rgba(255,255,255,.42); font-size:clamp(9px,.85vw,13px); font-weight:800; letter-spacing:.28em; }

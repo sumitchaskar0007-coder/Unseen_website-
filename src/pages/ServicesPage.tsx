@@ -7,8 +7,8 @@ export function ServicesPage() {
     <div className="inner-editorial-page">
       <section className="inner-editorial-intro">
         <div data-reveal>
-          <p className="inner-editorial-kicker">Exclusive services</p>
-          <h2>Smart solutions for your<br /><strong>modern brand.</strong></h2>
+          <p className="inner-editorial-kicker">Our services</p>
+          <h2>Technology and AI for<br /><strong>business growth.</strong></h2>
         </div>
         <Link to="/contact" className="inner-editorial-round" data-reveal><ArrowUpRight />Start a project</Link>
       </section>

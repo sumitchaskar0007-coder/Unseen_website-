@@ -2,11 +2,12 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
-import { ArrowLeft, ArrowRight, ArrowUpRight, Building2, Crown, Globe2, Minus, Network, Play, Plus, Quote, Trophy } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ArrowUpRight, Building2, Crown, Globe2, Minus, Network, Plus, Quote, Trophy } from 'lucide-react'
 import { FaInstagram, FaLinkedinIn } from 'react-icons/fa'
 import { A11y, Autoplay, EffectCoverflow, Navigation, Pagination } from 'swiper/modules'
 import { Swiper, SwiperSlide } from 'swiper/react'
-import { serviceCategories } from '../data/serviceCategories'
+import { getApiAssetUrl } from '../api'
+import { normalizeServiceName, primaryServices, serviceCategories } from '../data/serviceCategories'
 import { onlineImages } from '../data/onlineImages'
 import { cmsService } from '../services/cmsService'
 import './home-premium.css'
@@ -42,7 +43,7 @@ const faqs = [
 ]
 
 const homepageDefaults = {
-  heroHeading: 'Ideas with clarity. Built for impact.',
+  heroHeading: 'Build your brand. Rule your market.',
   heroDescription: 'We turn ambitious ideas into memorable brands, films and digital experiences—combining strategy, design and production in one focused team.',
   primaryButton: 'Explore our work',
   secondaryButton: 'View services',
@@ -64,6 +65,26 @@ const homepageDefaults = {
   ctaButton: "Let's talk",
   ctaLink: '/contact',
 }
+
+const defaultHeroImage = `${import.meta.env.BASE_URL}assets/hero1.jpg`
+const opsphereOneUrl = 'https://opsphereone.com/'
+
+const itWorkPreview = {
+  title: primaryServices.it.title,
+  to: primaryServices.it.to,
+  image: `${import.meta.env.BASE_URL}assets/images/erp2.png`,
+  category: '',
+}
+
+const workPreviews = [
+  { title: 'Web design & development', image: 'website.png', to: '/services/website' },
+  { title: 'Social media campaigns', image: 'social.png', to: '/services/marketing' },
+  { title: 'Film production', image: 'documentary.png', to: '/services/film' },
+].map((preview) => ({
+  ...preview,
+  image: `${import.meta.env.BASE_URL}assets/images/work/${preview.image}`,
+  category: '',
+}))
 
 function Eyebrow({ children, dark = false }: { children: React.ReactNode; dark?: boolean }) {
   return <p className={`hp-eyebrow ${dark ? 'is-dark' : ''}`}><span />{children}</p>
@@ -97,34 +118,6 @@ export function HomePage() {
     if (reduced) return
 
     const ctx = gsap.context(() => {
-
-      gsap.timeline()
-        .from('.hp-collage-card', {
-          clipPath: 'inset(0 100% 0 0)',
-          scale: 1.04,
-          stagger: .08,
-          duration: .85,
-          ease: 'power4.inOut'
-        })
-        .from(['.hp-collage-kicker', '.hp-collage-note'], {
-          y: 24,
-          opacity: 0,
-          stagger: .08,
-          duration: .6
-        }, '-=.45')
-        .from('.hp-title-line > span', {
-          yPercent: 115,
-          stagger: .1,
-          duration: 1.05,
-          ease: 'power4.out'
-        }, '-=.4')
-        .from(['.hp-collage-intro', '.hp-collage-action'], {
-          y: 24,
-          opacity: 0,
-          stagger: .08,
-          duration: .65
-        }, '-=.5')
-
       gsap.utils.toArray<HTMLElement>('[data-reveal]').forEach((el) =>
         gsap.from(el, {
           y: 60,
@@ -272,9 +265,22 @@ export function HomePage() {
   const clientSet = cmsClients.length ? cmsClients : defaultClientLogos
   const clients = [...clientSet, ...clientSet]
   const homepage = { ...homepageDefaults, ...cmsService.get<Partial<typeof homepageDefaults>>('homepage', homepageDefaults) }
-  const existingServiceNames = new Set(serviceCategories.flatMap((category) => category.services.map((service) => service.title.toLowerCase())))
+  const publishedWork = cmsService.published('projects')
+    .filter((item) => item.image)
+    .sort((first, second) => Number(Boolean(second.featured)) - Number(Boolean(first.featured)))
+    .slice(0, 3)
+    .map((item) => ({
+      title: String(item.name || 'Untitled project'),
+      category: String(item.category || ''),
+      image: getApiAssetUrl(item.image || ''),
+      to: `/portfolio/${item.id}`,
+    }))
+  const selectedWork = [itWorkPreview, ...(publishedWork.length ? publishedWork : workPreviews)]
+  const existingServiceNames = new Set(serviceCategories.flatMap((category) =>
+    category.services.flatMap(({ title, aliases = [] }) => [title, ...aliases].map(normalizeServiceName))
+  ))
   const extraServices = cmsService.published('services')
-    .filter((item) => !existingServiceNames.has(String(item.name || '').toLowerCase()))
+    .filter((item) => !existingServiceNames.has(normalizeServiceName(String(item.name || ''))))
     .map((item) => ({ title: String(item.name || 'Creative Service'), to: '/services', images: item.image ? [String(item.image)] : [] }))
   const homeServiceCategories = extraServices.length
     ? [...serviceCategories, { number: String(serviceCategories.length + 1).padStart(2, '0'), title: 'Latest Services', summary: 'New capabilities from the Unseen Studios team.', services: extraServices }]
@@ -294,7 +300,7 @@ export function HomePage() {
 
         {/* ================= HERO ================= */}
 
-        <section className="hp-hero hp-collage-hero" aria-labelledby="home-title">
+        <section className="hp-hero hp-carousel-hero" aria-labelledby="home-title">
           <Swiper
             modules={[Autoplay, Navigation, Pagination, A11y]}
             slidesPerView={1}
@@ -306,21 +312,20 @@ export function HomePage() {
             className="hp-hero-slider"
           >
             <SwiperSlide>
-              <div className="hp-collage-slide">
-                <div className="hp-collage-grid" aria-hidden="true" />
-                <div className="hp-collage-kicker">
-                  <span>Unseen Studios</span><i /><span>Pune · India</span>
-                </div>
-                <div className="hp-collage-stage">
-                  <Link to="/services/film" className="hp-collage-card card-film" data-cursor="VIEW"><img src={onlineImages.cameraOperator} alt="Film production by Unseen Studios" /><span>Film / 01</span></Link>
-                  <Link to="/portfolio" className="hp-collage-card card-studio" data-cursor="VIEW"><img src={homepage.heroImage || onlineImages.collaboration} alt="Unseen Studios creative team collaborating" /><span>Studio / 02</span></Link>
-                  <Link to="/services/marketing" className="hp-collage-card card-digital" data-cursor="VIEW"><img src={onlineImages.socialMedia} alt="Digital marketing campaign artwork" /><span>Digital / 03</span></Link>
-                  <Link to="/services/website" className="hp-collage-card card-web" data-cursor="VIEW"><img src={onlineImages.webDevelopment} alt="Website design by Unseen Studios" /><span>Web / 04</span></Link>
-                  <Link to="/services/ads" className="hp-collage-card card-brand" data-cursor="VIEW"><img src={onlineImages.businessPlanning} alt="Brand campaign by Unseen Studios" /><span>Campaign / 05</span></Link>
-                  <h1 id="home-title" className="hp-collage-title"><span className="hp-title-line"><span>{homepage.heroHeading}</span></span></h1>
-                  <p className="hp-collage-intro">{homepage.heroDescription}</p>
-                  <Link to="/portfolio" className="hp-collage-action" data-cursor="OPEN"><span>{homepage.primaryButton}</span><ArrowUpRight aria-hidden="true" /></Link>
-                  <p className="hp-collage-note">Strategy · Design · Film · Digital</p>
+              <div className="hp-brand-slide">
+                <img
+                  src={homepage.heroImage || defaultHeroImage}
+                  alt={homepage.heroImage ? '' : 'Unseen Studios. Digital marketing, content creation, IT services, podcasts and lead generation.'}
+                  fetchPriority="high"
+                />
+                <div className="hp-brand-content">
+                  <div className="min-[901px]:sr-only">
+                    <h1 id="home-title">{homepage.heroHeading}</h1>
+                    <p>{homepage.heroDescription}</p>
+                  </div>
+                  <Link to="/portfolio" className="hp-campaign-button">
+                    {homepage.primaryButton} <ArrowUpRight aria-hidden="true" />
+                  </Link>
                 </div>
               </div>
             </SwiperSlide>
@@ -385,27 +390,38 @@ export function HomePage() {
           <article><Globe2 aria-hidden="true" /><strong>{homepage.clients} partners</strong><p>Creative collaborations across industries, formats and markets.</p></article>
         </section>
 
-        {/* ================= LATEST WORK / STUDIO STORY ================= */}
+        {/* ================= SELECTED WORK ================= */}
 
-        <section className="hp-latest" aria-labelledby="studio-story-title">
-          <div className="hp-latest-backdrop" aria-hidden="true"><img src={onlineImages.creativeOffice} alt="" /></div>
-          <Link to="/portfolio" className="hp-latest-card latest-left-top" data-reveal aria-label="Open social media work in portfolio"><img src={onlineImages.socialMedia} alt="Social media campaign" /></Link>
-          <Link to="/portfolio" className="hp-latest-card latest-left-bottom" data-reveal aria-label="Open digital campaign work in portfolio"><img src={onlineImages.analyticsDashboard} alt="Digital campaign analytics" /></Link>
-          <Link to="/portfolio" className="hp-latest-card latest-right-top" data-reveal aria-label="Open strategy work in portfolio"><img src={onlineImages.businessPlanning} alt="Search and performance strategy" /></Link>
-          <Link to="/portfolio" className="hp-latest-card latest-right-bottom" data-reveal aria-label="Open website work in portfolio"><img src={onlineImages.webDevelopment} alt="Website design work" /></Link>
+        <section className="hp-section hp-selected-work" aria-labelledby="selected-work-title">
+          <div className="hp-shell">
+            <header className="hp-selected-work-head" data-reveal>
+              <div>
+                <h2 id="selected-work-title">Selected work</h2>
+                <p>{homepage.aboutDescription}</p>
+              </div>
+              <Link to="/portfolio" className="hp-text-link">
+                View portfolio <ArrowUpRight aria-hidden="true" />
+              </Link>
+            </header>
 
-          <Link to="/portfolio" className="hp-latest-frame" data-reveal aria-label="Open the Unseen Studios portfolio">
-            <img className="hp-latest-main-image" src={onlineImages.cameraOperator} alt="Cinematic camera operator on a production set" />
-            <span className="hp-latest-shade" aria-hidden="true" />
-            <i className="corner corner-tl" /><i className="corner corner-tr" /><i className="corner corner-bl" /><i className="corner corner-br" />
-            <span className="hp-latest-word word-our">Our</span>
-            <strong id="studio-story-title" className="hp-latest-word word-latest">Latest</strong>
-            <span className="hp-latest-word word-work">Work</span>
-          </Link>
-
-          <div className="hp-latest-copy" data-reveal>
-            <p>{homepage.aboutDescription}</p>
-            <Link to="/portfolio" className="hp-text-link">View selected work <ArrowUpRight /></Link>
+            <ul className="hp-selected-work-grid" data-reveal>
+              {selectedWork.map((project) => (
+                <li key={project.to}>
+                  <Link to={project.to} className="hp-selected-work-card">
+                    <div className="hp-selected-work-image">
+                      <img src={project.image} alt="" loading="lazy" decoding="async" />
+                    </div>
+                    <div className="hp-selected-work-meta">
+                      <div>
+                        {project.category && <p>{project.category}</p>}
+                        <h3>{project.title}</h3>
+                      </div>
+                      <span aria-hidden="true"><ArrowUpRight /></span>
+                    </div>
+                  </Link>
+                </li>
+              ))}
+            </ul>
           </div>
         </section>
 
@@ -416,13 +432,17 @@ export function HomePage() {
             <div className="hp-showreel-copy" data-reveal>
               <Eyebrow dark>Inside the studio</Eyebrow>
               <h2 id="showreel-title">Showreel</h2>
-              <p>A glimpse of the stories, campaigns and digital experiences we bring to life.</p>
+              <p>
+                <strong><a href={opsphereOneUrl}>OpsphereOne</a></strong> is{' '}
+                <strong>a CRM platform operated by Unseen Studios</strong> that manages leads, teams, and finances in a single company workspace.{' '}
+                [<a href={opsphereOneUrl} aria-label="Source 1, OpsphereOne website">1</a>,{' '}
+                <a href={`${opsphereOneUrl}privacy/`} aria-label="Source 2, OpsphereOne privacy policy">2</a>]
+              </p>
             </div>
             <div className="hp-showreel-device" data-clip>
-              <video autoPlay muted loop playsInline preload="metadata" aria-label="Unseen Studios showreel">
-                <source src="/assets/videos/unseen.mp4" type="video/mp4" />
+              <video autoPlay muted loop playsInline preload="metadata" aria-label="OpsphereOne video ad">
+                <source src={`${import.meta.env.BASE_URL}assets/videos/OpsphereOne%202.mp4`} type="video/mp4" />
               </video>
-              <Link to="/portfolio" className="hp-showreel-play" aria-label="Explore our showreel and portfolio"><Play fill="currentColor" /></Link>
             </div>
           </div>
           <div className="hp-showreel-stats">
@@ -435,23 +455,21 @@ export function HomePage() {
 
         {/* ================= ALL SERVICES SLIDER ================= */}
 
-        <section className="hp-section hp-services-showcase" id="services">
+        <section className="hp-section hp-services-showcase" id="services" aria-labelledby="home-services-title">
           <div className="hp-shell">
             <div className="hp-services-showcase-head" data-reveal>
-              <div>
-                <Eyebrow>Our services</Eyebrow>
-                <h2>
-                  All the expertise to move
-                  <br />
-                  <em>your brand forward.</em>
-                </h2>
+              <div className="hp-services-intro">
+                <h2 id="home-services-title">Our Services</h2>
+                <p className="hp-services-tagline">Technology. AI. <em>Automation. Growth.</em></p>
+                <p className="hp-services-pillars">Complete IT Solutions | Intelligent AI Systems | Business Automation | Digital Marketing</p>
+                <p className="hp-services-description">We Build Smart Technology Solutions That Automate Businesses and Accelerate Growth.</p>
               </div>
 
-              <div className="hp-services-showcase-side">
-                <p>
-                  Creative, digital, strategic, PR and outreach expertise—organised clearly so you can find the right support.
-                </p>
-
+              <div>
+                <h3 className="hp-core-services-title">Primary services</h3>
+                <ul className="hp-core-services">
+                  {Object.values(primaryServices).map(({ title }) => <li key={title}>{title}</li>)}
+                </ul>
                 <div className="hp-services-controls">
                   <span className="hp-services-count" aria-live="polite">
                     {String(activeService + 1).padStart(2, '0')}
@@ -473,7 +491,7 @@ export function HomePage() {
 
           <div className="hp-services-slider-wrap" data-clip>
             <Swiper
-              modules={[Autoplay, EffectCoverflow, Navigation, Pagination, A11y]}
+              modules={[EffectCoverflow, Navigation, Pagination, A11y]}
               effect="coverflow"
               coverflowEffect={{
                 rotate: 0,
@@ -484,13 +502,8 @@ export function HomePage() {
               }}
               centeredSlides
               grabCursor
-              loop
+              rewind
               speed={900}
-              autoplay={{
-                delay: 3200,
-                disableOnInteraction: false,
-                pauseOnMouseEnter: true,
-              }}
               navigation={{
                 prevEl: '.hp-services-prev',
                 nextEl: '.hp-services-next',

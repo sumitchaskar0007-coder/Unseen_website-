@@ -2,12 +2,15 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import {
+  Bot,
   Clapperboard,
+  Code2,
   Mic,
   Video,
   Share2,
   Globe,
   Database,
+  Server,
   TrendingUp,
   Search,
   Landmark,
@@ -17,10 +20,12 @@ import {
   Check,
   type LucideIcon,
 } from "lucide-react";
+import { normalizeServiceName, primaryServices } from "../../data/serviceCategories";
 import { cmsService } from "../../services/cmsService";
 
 type ServiceItem = {
   title: string;
+  aliases?: readonly string[];
   tag: string;
   desc: string;
   features: string[];
@@ -28,6 +33,69 @@ type ServiceItem = {
 };
 
 const services: ServiceItem[] = [
+  {
+    ...primaryServices.it,
+    tag: "Technology",
+    desc: "Plan and build IT solutions that connect your tools, data and day-to-day operations.",
+    features: ["IT Consulting", "Systems Integration", "Custom Solutions"],
+    icon: Server,
+  },
+  {
+    ...primaryServices.erp,
+    tag: "Technology",
+    desc: "Custom ERP systems that unify inventory, finance, HR, and operations into one reliable platform built around how your business actually runs.",
+    features: ["Custom Modules", "Inventory & Finance", "Role-Based Access", "Cloud Deployment"],
+    icon: Database,
+  },
+  {
+    ...primaryServices.applications,
+    tag: "Technology",
+    desc: "Build applications around the way your teams and customers work, from internal tools to customer-facing platforms.",
+    features: ["Web Applications", "Custom Workflows", "API Integrations"],
+    icon: Code2,
+  },
+  {
+    ...primaryServices.ai,
+    tag: "AI & Automation",
+    desc: "Build AI agents for recurring tasks such as answering routine questions, finding information and routing requests.",
+    features: ["Custom AI Assistants", "Workflow Automation", "System Integrations"],
+    icon: Bot,
+  },
+  {
+    ...primaryServices.sales,
+    tag: "AI & Automation",
+    desc: "Give sales teams an AI assistant that helps qualify inquiries, organize follow-ups and pass leads to the right person.",
+    features: ["Lead Qualification", "Follow-Up Workflows", "CRM Integration"],
+    icon: MessageSquare,
+  },
+  {
+    ...primaryServices.website,
+    tag: "Technology",
+    desc: "Build fast, responsive websites that connect content, lead capture and routine updates with the tools you already use.",
+    features: ["Responsive Design", "Website Automation", "Fast Loading", "CMS Integration"],
+    icon: Globe,
+  },
+  {
+    ...primaryServices.marketing,
+    tag: "Marketing",
+    desc: "Plan, run and measure digital campaigns that reach the right audiences and support business growth.",
+    features: ["Market Research", "Campaign Management", "ROI Tracking", "Growth Hacking"],
+    icon: TrendingUp,
+  },
+  {
+    title: "SEO Optimization",
+    tag: "Marketing",
+    desc: "Improve visibility and rank higher with smart SEO solutions. Drive organic traffic to your website.",
+    features: ["Keyword Research", "On-page SEO", "Link Building", "Performance Tracking"],
+    icon: Search,
+  },
+  {
+    title: "Social Media Marketing",
+    tag: "Marketing",
+    desc: "Creative social campaigns and audience growth strategies. Build your brand presence across all platforms.",
+    features: ["Content Strategy", "Community Management", "Paid Ads", "Analytics"],
+    icon: Share2,
+  },
   {
     title: "Documentary Films",
     tag: "Production",
@@ -63,66 +131,6 @@ const services: ServiceItem[] = [
       "A/B Testing",
     ],
     icon: Video,
-  },
-  {
-    title: "Social Media Marketing",
-    tag: "Marketing",
-    desc: "Creative social campaigns and audience growth strategies. Build your brand presence across all platforms.",
-    features: [
-      "Content Strategy",
-      "Community Management",
-      "Paid Ads",
-      "Analytics",
-    ],
-    icon: Share2,
-  },
-  {
-    title: "Website Development",
-    tag: "Technology",
-    desc: "Modern websites with premium UI and smooth user experience. Transform your online presence.",
-    features: [
-      "Responsive Design",
-      "SEO Optimized",
-      "Fast Loading",
-      "CMS Integration",
-    ],
-    icon: Globe,
-  },
-  {
-    title: "ERP Software",
-    tag: "Technology",
-    desc: "Custom ERP systems that unify inventory, finance, HR, and operations into one reliable platform built around how your business actually runs.",
-    features: [
-      "Custom Modules",
-      "Inventory & Finance",
-      "Role-Based Access",
-      "Cloud Deployment",
-    ],
-    icon: Database,
-  },
-  {
-    title: "Digital Marketing",
-    tag: "Marketing",
-    desc: "Powerful marketing strategies for business growth. Reach your target audience effectively.",
-    features: [
-      "Market Research",
-      "Campaign Management",
-      "ROI Tracking",
-      "Growth Hacking",
-    ],
-    icon: TrendingUp,
-  },
-  {
-    title: "SEO Optimization",
-    tag: "Marketing",
-    desc: "Improve visibility and rank higher with smart SEO solutions. Drive organic traffic to your website.",
-    features: [
-      "Keyword Research",
-      "On-page SEO",
-      "Link Building",
-      "Performance Tracking",
-    ],
-    icon: Search,
   },
   {
     title: "Political Campaigns",
@@ -187,10 +195,16 @@ export function Services({
         .filter(Boolean),
       icon: Sparkles,
     }));
-  const allServices = [
-    ...cmsServices,
-    ...services.filter((service) => !cmsServices.some((item) => item.title.toLowerCase() === service.title.toLowerCase())),
-  ];
+  const catalogNames = new Set<string>();
+  const catalog = services.map((service) => {
+    const names = [service.title, ...(service.aliases ?? [])].map(normalizeServiceName);
+    names.forEach((name) => catalogNames.add(name));
+    const published = names
+      .map((name) => cmsServices.find((item) => normalizeServiceName(item.title) === name))
+      .find(Boolean);
+    return published ? { ...published, title: service.title } : service;
+  });
+  const allServices = [...catalog, ...cmsServices.filter((item) => !catalogNames.has(normalizeServiceName(item.title)))];
   const visibleServices =
     typeof limit === "number" ? allServices.slice(0, limit) : allServices;
 
