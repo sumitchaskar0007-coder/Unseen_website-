@@ -7,6 +7,7 @@ import { cmsService } from '../../services/cmsService'
 import type { CmsRecord } from '../../services/cmsService'
 import { fetchPageContent, getPageContent, savePageContent } from '../../data/pageContent'
 import type { EditablePageContent, EditablePageSection, PageKey } from '../../data/pageContent'
+import { builtInCareers, matchesBuiltInCareer, withBuiltInCareers } from '../../data/careerListings'
 import './admin-cms.css'
 
 type CmsModule = 'projects' | 'clients' | 'blogs' | 'testimonials' | 'hiring' | 'services' | 'team'
@@ -28,7 +29,7 @@ const configs: Record<CmsModule, { title: string; singular: string; icon: typeof
     {name:'name',label:'Client Name',required:true},{name:'company',label:'Company Name'},{name:'designation',label:'Designation'},{name:'image',label:'Profile Image',type:'image'},{name:'description',label:'Testimonial',type:'textarea',required:true},{name:'rating',label:'Rating',type:'select',options:['5','4','3','2','1']},{name:'project',label:'Project'},{name:'featured',label:'Featured',type:'checkbox'},
   ]},
   hiring: { title:'Careers / Jobs', singular:'Job', icon:BriefcaseBusiness, statuses:['Open','Closed','Draft'], fields:[
-    {name:'name',label:'Job Title',required:true},{name:'category',label:'Category'},{name:'department',label:'Department'},{name:'location',label:'Location'},{name:'jobType',label:'Job Type',type:'select',options:['Full Time','Part Time','Internship','Freelance','Contract']},{name:'experience',label:'Experience'},{name:'salary',label:'Salary'},{name:'shortDescription',label:'Short Description',type:'textarea'},{name:'description',label:'Job Description',type:'textarea'},{name:'responsibilities',label:'Responsibilities',type:'textarea'},{name:'requirements',label:'Requirements',type:'textarea'},{name:'hiringProcess',label:'Hiring Process',type:'textarea'},{name:'skills',label:'Skills'},{name:'benefits',label:'Benefits',type:'textarea'},{name:'email',label:'Application Email'},{name:'url',label:'Application URL',type:'url'},{name:'deadline',label:'Deadline',type:'date'},
+    {name:'name',label:'Job Title',required:true},{name:'category',label:'Category'},{name:'department',label:'Department'},{name:'location',label:'Location'},{name:'jobType',label:'Job Type',type:'select',options:['Full Time','Part Time','Internship','Freelance','Contract','Full Time / Contractual']},{name:'experience',label:'Experience'},{name:'salary',label:'Salary'},{name:'shortDescription',label:'Short Description',type:'textarea'},{name:'description',label:'Job Description',type:'textarea'},{name:'responsibilities',label:'Responsibilities',type:'textarea'},{name:'requirements',label:'Requirements',type:'textarea'},{name:'hiringProcess',label:'Hiring Process',type:'textarea'},{name:'skills',label:'Skills'},{name:'benefits',label:'Benefits',type:'textarea'},{name:'email',label:'Application Email'},{name:'url',label:'Application URL',type:'url'},{name:'deadline',label:'Deadline',type:'date'},
   ]},
   services: { title:'Services', singular:'Service', icon:Sparkles, statuses:['Published','Draft'], fields:[
     {name:'name',label:'Service Name',required:true},{name:'slug',label:'Slug'},{name:'shortDescription',label:'Short Description',type:'textarea'},{name:'description',label:'Full Description',type:'textarea'},{name:'image',label:'Service Image',type:'image'},{name:'icon',label:'Icon'},{name:'featured',label:'Featured',type:'checkbox'},{name:'order',label:'Order'},
@@ -41,7 +42,10 @@ const configs: Record<CmsModule, { title: string; singular: string; icon: typeof
 const contentLinks = [
   ['projects','Projects',FolderKanban],['clients','Clients',UsersRound],['blogs','Blogs',FileText],['testimonials','Testimonials',MessageSquareQuote],['hiring','Careers',BriefcaseBusiness],['services','Services',Sparkles],['team','Team',UserRound],['media','Media',Images],
 ] as const
-const readItems = (module:string) => cmsService.list<CmsItem>(module)
+const readItems = (module:string) => {
+  const items = cmsService.list<CmsItem>(module)
+  return module === 'hiring' ? withBuiltInCareers(items) : items
+}
 const dashboardStats = [['Projects','projects',FolderKanban],['Clients','clients',UsersRound],['Blog Posts','blogs',FileText],['Testimonials','testimonials',MessageSquareQuote],['Open Positions','hiring',BriefcaseBusiness],['Team Members','team',UserRound]] as const
 
 export function AdminLayout() {
@@ -75,6 +79,7 @@ export function ContentManager({module}:{module:CmsModule}) {
   const filtered=useMemo(()=>{
     const query=search.trim().toLowerCase()
     return items.filter((item)=>{
+      if (module === 'hiring' && item.status === 'Removed') return false
       const fields=module==='hiring'?[item.name,item.category,item.department]:[item.name]
       const matchesSearch=fields.some((field)=>String(field||'').toLowerCase().includes(query))
       return matchesSearch&&(filter==='All'||item.status===filter||(filter==='Featured'&&item.featured))
@@ -90,16 +95,26 @@ export function ContentManager({module}:{module:CmsModule}) {
         ? Array.from(new Map([...records,...legacyRecords].map((item)=>[item.id,item])).values())
         : records
       if(legacyRecords.length){await cmsService.saveRemote(module,merged);cmsService.clearLegacy(module)}
-      if(active)setItems(merged)
+      if(active)setItems(module === 'hiring' ? withBuiltInCareers(merged) : merged)
     }).catch(()=>{
       if(active){setItems(readItems(module));setMessage('The MongoDB database could not be reached. No changes were saved locally.')}
     }).finally(()=>{if(active)setLoading(false)})
     return()=>{active=false}
   },[module])
-  const persist=async(next:CmsItem[])=>{await cmsService.saveRemote(module,next);setItems(next)}
+  const persist=async(next:CmsItem[])=>{
+    const records = module === 'hiring' ? next.filter((item) => !builtInCareers.includes(item)) : next
+    await cmsService.saveRemote(module,records)
+    setItems(next)
+  }
   if(loading)return <div className="cms-page"><PageHeader eyebrow="Content" title={config.title} copy="Loading the latest website data..."/></div>
   if(isEditor)return <ContentEditor module={module} existing={editing} onSave={async(item)=>{const wasEditing=Boolean(editing);await persist(editing?items.map((entry)=>entry.id===editing.id?item:entry):[item,...items]);navigate(`/admin/${module}`,{state:{message:`${config.singular} ${wasEditing?'updated':'created'} successfully.`}})}}/>
-  const remove=()=>{if(!deleteItem)return;const next=items.filter((item)=>item.id!==deleteItem.id);void persist(next).then(()=>{setDeleteItem(null);setMessage(`${config.singular} deleted successfully.`)}).catch((error)=>setMessage(error instanceof Error?error.message:'Unable to publish this change.'))}
+  const remove=()=>{
+    if(!deleteItem)return
+    const next = module === 'hiring' && matchesBuiltInCareer(deleteItem)
+      ? items.map((item) => item.id === deleteItem.id ? { ...item, status: 'Removed' } : item)
+      : items.filter((item) => item.id !== deleteItem.id)
+    void persist(next).then(()=>{setDeleteItem(null);setMessage(`${config.singular} deleted successfully.`)}).catch((error)=>setMessage(error instanceof Error?error.message:'Unable to publish this change.'))
+  }
   const toggle=(item:CmsItem)=>{const status=item.status===config.statuses[0]?config.statuses[1]:config.statuses[0];void persist(items.map((entry)=>entry.id===item.id?{...entry,status}:entry)).then(()=>setMessage(`${config.singular} status updated.`)).catch((error)=>setMessage(error instanceof Error?error.message:'Unable to publish this change.'))}
   return <div className="cms-page"><PageHeader eyebrow="Content" title={config.title} copy={`Add, edit, publish and organise ${config.title.toLowerCase()}.`} action={<Link className="cms-primary-button" to={`/admin/${module}/new`}><Plus/> Add {config.singular}</Link>}/>{(message||(location.state as {message?:string})?.message)&&<div className="cms-success">{message||(location.state as {message?:string}).message}</div>}<div className="cms-toolbar"><label className="cms-search"><Search/><input value={search} onChange={(e)=>setSearch(e.target.value)} placeholder={`Search ${config.title.toLowerCase()}...`}/></label><div className="cms-filters">{['All',...config.statuses,'Featured'].map((status)=><button key={status} className={filter===status?'is-active':''} onClick={()=>setFilter(status)}>{status}</button>)}</div></div>{filtered.length?<div className="cms-content-grid">{filtered.map((item)=><article className="cms-content-card" key={item.id}>{item.image?<img src={String(item.image)} alt=""/>:<div className="cms-card-placeholder"><config.icon/></div>}<div className="cms-card-body"><div className="cms-card-meta"><StatusBadge status={item.status}/>{Boolean(item.featured)&&<StatusBadge status="Featured"/>}</div><h2>{String(item.name||'Untitled')}</h2><p>{String(item.shortDescription||item.description||item.category||'No description added yet.')}</p><div className="cms-card-actions"><button onClick={()=>setPreviewItem(item)}><Eye/> View</button><Link to={`/admin/${module}/${item.id}/edit`}><Pencil/> Edit</Link><button onClick={()=>toggle(item)}><Globe2/> {item.status===config.statuses[0]?'Unpublish':'Publish'}</button><button className="is-danger" onClick={()=>setDeleteItem(item)}><Trash2/> Delete</button></div></div></article>)}</div>:<EmptyState title={`No ${config.title.toLowerCase()} yet`} copy={`Add your first ${config.singular.toLowerCase()} to start managing this section.`} to={`/admin/${module}/new`}/>} {deleteItem&&<ConfirmDialog title={`Delete ${config.singular}?`} copy={`Are you sure you want to delete “${String(deleteItem.name)}”?`} onCancel={()=>setDeleteItem(null)} onConfirm={remove}/>} {previewItem&&<ContentPreview item={previewItem} onClose={()=>setPreviewItem(null)}/>}</div>
 }
@@ -114,7 +129,7 @@ function ContentEditor({module,existing,onSave}:{module:CmsModule;existing?:CmsI
 function FormField({field,value,error,onChange}:{field:Field;value:unknown;error?:string;onChange:(value:string|boolean|string[])=>void}) {
   if(field.type==='checkbox')return <label className="cms-check"><input type="checkbox" checked={Boolean(value)} onChange={(e)=>onChange(e.target.checked)}/><span><strong>{field.label}</strong><small>Show this item prominently on the website.</small></span></label>
   if(field.type==='image'||field.type==='images')return <ImageUploader label={field.label} multiple={field.type==='images'} required={field.required} value={value} onChange={onChange} error={error}/>
-  return <label className={`cms-field ${field.type==='textarea'?'is-wide':''}`}><span>{field.label}{field.required&&' *'}</span>{field.type==='textarea'?<textarea value={String(value||'')} onChange={(e)=>onChange(e.target.value)} rows={5}/>:field.type==='select'?<select value={String(value||'')} onChange={(e)=>onChange(e.target.value)}><option value="">Select {field.label}</option>{field.options?.map((option)=><option key={option}>{option}</option>)}</select>:<input type={field.type||'text'} value={String(value||'')} onChange={(e)=>onChange(e.target.value)}/>} {error&&<small className="cms-form-error">{error}</small>}</label>
+  return <label className={`cms-field ${field.type==='textarea'?'is-wide':''}`}><span>{field.label}{field.required&&' *'}</span>{field.type==='textarea'?<textarea value={Array.isArray(value) ? value.join('\n') : String(value||'')} onChange={(e)=>onChange(e.target.value)} rows={5}/>:field.type==='select'?<select value={String(value||'')} onChange={(e)=>onChange(e.target.value)}><option value="">Select {field.label}</option>{field.options?.map((option)=><option key={option}>{option}</option>)}</select>:<input type={field.type||'text'} value={String(value||'')} onChange={(e)=>onChange(e.target.value)}/>} {error&&<small className="cms-form-error">{error}</small>}</label>
 }
 
 function ImageUploader({label,multiple,value,onChange,error,required}:{label:string;multiple:boolean;value:unknown;onChange:(value:string|string[])=>void;error?:string;required?:boolean}) {

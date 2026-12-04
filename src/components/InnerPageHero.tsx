@@ -19,7 +19,7 @@ const pageNames: Record<string, string> = {
   '/process': 'Our Process',
   '/contact': 'Contact Us',
   '/gallery': 'Portfolio',
-  '/careers': 'Careers',
+  '/careers': 'Careers at Unseen Studios',
   '/blog': 'Insights',
 }
 
