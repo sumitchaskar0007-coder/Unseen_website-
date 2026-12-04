@@ -21,6 +21,7 @@ const mainLinks = [
   ['Portfolio', '/gallery'],
   ['Process', '/process'],
   ['Journal', '/blog'],
+  ['Careers', '/careers'],
 ]
 
 

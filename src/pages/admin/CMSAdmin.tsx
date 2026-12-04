@@ -27,8 +27,8 @@ const configs: Record<CmsModule, { title: string; singular: string; icon: typeof
   testimonials: { title:'Testimonials', singular:'Testimonial', icon:MessageSquareQuote, statuses:['Published','Hidden'], fields:[
     {name:'name',label:'Client Name',required:true},{name:'company',label:'Company Name'},{name:'designation',label:'Designation'},{name:'image',label:'Profile Image',type:'image'},{name:'description',label:'Testimonial',type:'textarea',required:true},{name:'rating',label:'Rating',type:'select',options:['5','4','3','2','1']},{name:'project',label:'Project'},{name:'featured',label:'Featured',type:'checkbox'},
   ]},
-  hiring: { title:'Hiring / Jobs', singular:'Job', icon:BriefcaseBusiness, statuses:['Open','Closed','Draft'], fields:[
-    {name:'name',label:'Job Title',required:true},{name:'department',label:'Department'},{name:'location',label:'Location'},{name:'jobType',label:'Job Type',type:'select',options:['Full Time','Part Time','Internship','Freelance','Contract']},{name:'experience',label:'Experience'},{name:'salary',label:'Salary'},{name:'shortDescription',label:'Short Description',type:'textarea'},{name:'description',label:'Job Description',type:'textarea'},{name:'responsibilities',label:'Responsibilities',type:'textarea'},{name:'requirements',label:'Requirements',type:'textarea'},{name:'skills',label:'Skills'},{name:'benefits',label:'Benefits',type:'textarea'},{name:'email',label:'Application Email'},{name:'url',label:'Application URL',type:'url'},{name:'deadline',label:'Deadline',type:'date'},
+  hiring: { title:'Careers / Jobs', singular:'Job', icon:BriefcaseBusiness, statuses:['Open','Closed','Draft'], fields:[
+    {name:'name',label:'Job Title',required:true},{name:'category',label:'Category'},{name:'department',label:'Department'},{name:'location',label:'Location'},{name:'jobType',label:'Job Type',type:'select',options:['Full Time','Part Time','Internship','Freelance','Contract']},{name:'experience',label:'Experience'},{name:'salary',label:'Salary'},{name:'shortDescription',label:'Short Description',type:'textarea'},{name:'description',label:'Job Description',type:'textarea'},{name:'responsibilities',label:'Responsibilities',type:'textarea'},{name:'requirements',label:'Requirements',type:'textarea'},{name:'hiringProcess',label:'Hiring Process',type:'textarea'},{name:'skills',label:'Skills'},{name:'benefits',label:'Benefits',type:'textarea'},{name:'email',label:'Application Email'},{name:'url',label:'Application URL',type:'url'},{name:'deadline',label:'Deadline',type:'date'},
   ]},
   services: { title:'Services', singular:'Service', icon:Sparkles, statuses:['Published','Draft'], fields:[
     {name:'name',label:'Service Name',required:true},{name:'slug',label:'Slug'},{name:'shortDescription',label:'Short Description',type:'textarea'},{name:'description',label:'Full Description',type:'textarea'},{name:'image',label:'Service Image',type:'image'},{name:'icon',label:'Icon'},{name:'featured',label:'Featured',type:'checkbox'},{name:'order',label:'Order'},
@@ -39,7 +39,7 @@ const configs: Record<CmsModule, { title: string; singular: string; icon: typeof
 }
 
 const contentLinks = [
-  ['projects','Projects',FolderKanban],['clients','Clients',UsersRound],['blogs','Blogs',FileText],['testimonials','Testimonials',MessageSquareQuote],['hiring','Hiring',BriefcaseBusiness],['services','Services',Sparkles],['team','Team',UserRound],['media','Media',Images],
+  ['projects','Projects',FolderKanban],['clients','Clients',UsersRound],['blogs','Blogs',FileText],['testimonials','Testimonials',MessageSquareQuote],['hiring','Careers',BriefcaseBusiness],['services','Services',Sparkles],['team','Team',UserRound],['media','Media',Images],
 ] as const
 const readItems = (module:string) => cmsService.list<CmsItem>(module)
 const dashboardStats = [['Projects','projects',FolderKanban],['Clients','clients',UsersRound],['Blog Posts','blogs',FileText],['Testimonials','testimonials',MessageSquareQuote],['Open Positions','hiring',BriefcaseBusiness],['Team Members','team',UserRound]] as const
@@ -72,7 +72,14 @@ export function ContentManager({module}:{module:CmsModule}) {
   const config=configs[module], location=useLocation(), navigate=useNavigate(), {id}=useParams()
   const [items,setItems]=useState<CmsItem[]>(()=>readItems(module)),[loading,setLoading]=useState(true),[search,setSearch]=useState(''),[filter,setFilter]=useState('All'),[deleteItem,setDeleteItem]=useState<CmsItem|null>(null),[previewItem,setPreviewItem]=useState<CmsItem|null>(null),[message,setMessage]=useState('')
   const isEditor=location.pathname.endsWith('/new')||Boolean(id),editing=id?items.find((item)=>item.id===id):undefined
-  const filtered=useMemo(()=>items.filter((item)=>String(item.name||'').toLowerCase().includes(search.toLowerCase())&&(filter==='All'||item.status===filter||(filter==='Featured'&&item.featured))),[items,search,filter])
+  const filtered=useMemo(()=>{
+    const query=search.trim().toLowerCase()
+    return items.filter((item)=>{
+      const fields=module==='hiring'?[item.name,item.category,item.department]:[item.name]
+      const matchesSearch=fields.some((field)=>String(field||'').toLowerCase().includes(query))
+      return matchesSearch&&(filter==='All'||item.status===filter||(filter==='Featured'&&item.featured))
+    })
+  },[items,search,filter,module])
   useEffect(()=>{
     let active=true
     const legacyRecords=cmsService.legacy<CmsItem[]>(module) || []
@@ -101,7 +108,7 @@ function ContentEditor({module,existing,onSave}:{module:CmsModule;existing?:CmsI
   const config=configs[module],[form,setForm]=useState<Record<string,string|boolean|string[]>>(()=>existing||{status:config.statuses[0]}),[errors,setErrors]=useState<Record<string,string>>({}),[saveError,setSaveError]=useState(''),[saving,setSaving]=useState(false)
   const update=(name:string,value:string|boolean|string[])=>setForm((current)=>({...current,[name]:value}))
   const submit=async(event:FormEvent)=>{event.preventDefault();const next:Record<string,string>={};config.fields.forEach((field)=>{if(field.required&&!form[field.name])next[field.name]=`${field.label} is required.`});setErrors(next);if(Object.keys(next).length)return;setSaveError('');setSaving(true);try{await onSave({...form,id:existing?.id||crypto.randomUUID(),status:String(form.status||config.statuses[0])} as CmsItem)}catch(error){setSaveError(error instanceof Error?error.message:'Unable to publish content.')}finally{setSaving(false)}}
-  return <div className="cms-page"><PageHeader eyebrow={existing?'Edit content':'New content'} title={`${existing?'Edit':'Add'} ${config.singular}`} copy="Complete the fields, preview media and choose the publishing status."/>{saveError&&<div className="cms-form-error cms-media-error">{saveError}</div>}<form className="cms-editor" onSubmit={submit}><div className="cms-form-grid">{config.fields.map((field)=><FormField key={field.name} field={field} value={form[field.name]} error={errors[field.name]} onChange={(value)=>update(field.name,value)}/>)}<label className="cms-field"><span>Status</span><select value={String(form.status||config.statuses[0])} onChange={(e)=>update('status',e.target.value)}>{config.statuses.map((status)=><option key={status}>{status}</option>)}</select></label></div><div className="cms-editor-actions"><Link to={`/admin/${module}`} className="cms-secondary-button">Cancel</Link><button className="cms-primary-button" type="submit" disabled={saving}>{saving?'Publishing...':existing?'Save changes':`Create ${config.singular}`}</button></div></form></div>
+  return <div className="cms-page"><PageHeader eyebrow={existing?'Edit content':'New content'} title={`${existing?'Edit':'Add'} ${config.singular}`} copy={module==='hiring'?'Set the status to Open to list this job on Careers. Applicants will be directed to WhatsApp.':'Complete the fields, preview media and choose the publishing status.'}/>{saveError&&<div className="cms-form-error cms-media-error">{saveError}</div>}<form className="cms-editor" onSubmit={submit}><div className="cms-form-grid">{config.fields.map((field)=><FormField key={field.name} field={field} value={form[field.name]} error={errors[field.name]} onChange={(value)=>update(field.name,value)}/>)}<label className="cms-field"><span>Status</span><select value={String(form.status||config.statuses[0])} onChange={(e)=>update('status',e.target.value)}>{config.statuses.map((status)=><option key={status}>{status}</option>)}</select></label></div><div className="cms-editor-actions"><Link to={`/admin/${module}`} className="cms-secondary-button">Cancel</Link><button className="cms-primary-button" type="submit" disabled={saving}>{saving?'Publishing...':existing?'Save changes':`Create ${config.singular}`}</button></div></form></div>
 }
 
 function FormField({field,value,error,onChange}:{field:Field;value:unknown;error?:string;onChange:(value:string|boolean|string[])=>void}) {
